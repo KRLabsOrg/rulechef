@@ -149,7 +149,8 @@ class TestCatchAllDetection:
     @pytest.mark.parametrize(("rule_content", "valid"), [
         (r'[{"POS": "PROPN", "OP": "*", "MIN": 1}]', False),
         (r'[{"LOWER": {"NOT": {"IN": ["Dummy"]}}}]', False),
-        (r'[{"IS_SENT_START", "True"}]', False),
+        (r'[{"START": true}] ', False),
+        (r'[{"IS_SENT_START": true, "POS": "ADV"}]', True),
         (r'[{"POS": "NUM", "OP": "+"}, {"POS": "NUM", "OP": "*"}, {"POS": "NUM", "OP": "?"}, {"POS": "NUM", "OP": "{3,4}"}]', True),
         (r'[{"LOWER": {"NOT_IN": ["Dummy"]}}]', True),
     ])
