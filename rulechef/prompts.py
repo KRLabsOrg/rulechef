@@ -227,19 +227,18 @@ Example 1 - Title followed by 1-3 capitalized tokens:
   "content": "[{\\"LOWER\\": {\\"IN\\": [\\"mr\\", \\"mrs\\", \\"dr\\"]}}, {\\"TEXT\\": \\".\\", \\"OP\\": \\"?\\"}, {\\"IS_TITLE\\": true, \\"IS_STOP\\": false, \\"OP\\": \\"{1,3}\\"}]",
   "output_template": {"text": "$0", "start": "$start", "end": "$end", "type": "LABEL_A"},
   "output_key": "entities",
-  "description": "Matches 'Dr. Jane Smith'; uses OP {1,3} instead of MIN/MAX"
+  "description": "Matches titled names as LABEL_A entities"
 }
 
-Example 2 - Sentence-initial alphanumeric code, excluding known non-entities:
+Example 2 - Company line with acronym and legal form:
 {
-  "name": "sentence_initial_code",
+  "name": "company_line_acronym_legal_form",
   "format": "spacy",
-  "content": "[{\\"IS_SENT_START\\": true, \\"SHAPE\\": {\\"IN\\": [\\"XXdd\\", \\"XXXdd\\"]}, \\"LOWER\\": {\\"NOT_IN\\": [\\"mp3\\", \\"mp4\\"]}}]",
+  "content": "[{\\"IS_SENT_START\\": true, \\"LOWER\\": \\"company\\"}, {\\"ORTH\\": \\":\\"}, {\\"SHAPE\\": {\\"IN\\": [\\"XXX\\", \\"XXXX\\"]}, \\"LENGTH\\": {\\"<=\\": 4}}, {\\"LOWER\\": {\\"IN\\": [\\"inc.\\", \\"ltd.\\"]}}]",
   "output_template": {"text": "$0", "start": "$start", "end": "$end", "type": "LABEL_B"},
   "output_key": "entities",
-  "description": "IS_SENT_START instead of a START anchor; NOT_IN instead of NOT+IN"
-}
-"""
+  "description": "Matches 'Company:' at the start of a sentence, followed by a 3-4 letter uppercase acronym and a legal form as LABEL_B"
+}"""
 
 SPACY_EXAMPLE_NER_WITH_ENT_TYPE = """
 Example 3 - Using spaCy NER (only because spaCy NER is enabled):
