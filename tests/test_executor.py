@@ -667,3 +667,20 @@ class TestRuleTimeouts:
         )
         result = self.executor.execute_rule(rule, {"text": "year 1999 etc"})
         assert len(result) == 1 and result[0].text == "1999"
+
+    def test_timed_out_regex_disabled_for_later_docs(self, capsys):
+        rule = Rule(
+            id="timeout",
+            name="timeout",
+            description="",
+            format=RuleFormat.REGEX,
+            content=r"\bDie\s+((?:[A-Z]|[a-z]|\w)+)\.",
+        )
+        import time
+
+        doc = {"text": "Die " + "Bundesrepublik" * 3 + "!"}
+        assert self.executor.execute_rule(rule, doc) == []  # first doc: times out
+        t0 = time.time()
+        assert self.executor.execute_rule(rule, doc) == []  # second doc: skipped
+        assert time.time() - t0 < 0.5
+        assert capsys.readouterr().out.count("timed out") == 1

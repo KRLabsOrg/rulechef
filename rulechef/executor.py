@@ -22,9 +22,18 @@ RULE_TIMEOUT_S = 3.0
 SPAN_TRIM_CHARS = " \t\n\r\f\v" + ",;:!?\"'()[]{}<>" + "„“”‚‘’»«"
 # An edge bracket/quote should be kept if its partner is inside the span.
 _SPAN_PAIRS: tuple[tuple[str, str],] = (
-    ("(", ")"), ("[", "]"), ("{", "}"), ("<", ">"),
-    ("“", "”"), ("„", "“"), ("‚", "‘"), ("‘", "’"), ("«", "»"), ("»", "«"),
-    ('"', '"'), ("'", "'"),
+    ("(", ")"),
+    ("[", "]"),
+    ("{", "}"),
+    ("<", ">"),
+    ("“", "”"),
+    ("„", "“"),
+    ("‚", "‘"),
+    ("‘", "’"),
+    ("«", "»"),
+    ("»", "«"),
+    ('"', '"'),
+    ("'", "'"),
 )
 
 
@@ -273,6 +282,7 @@ class RuleExecutor:
         self.cross_type_overlaps = cross_type_overlaps
         self.spacy_model = spacy_model
         self.trim_span_edges = trim_span_edges
+        self._timed_out_patterns = set()
 
     @classmethod
     def check_overlap_strategy(cls, strategy: str | None) -> None:
@@ -448,12 +458,14 @@ class RuleExecutor:
         matching runs in C and cannot be interrupted by signals).
         """
         text = self._select_text(input_data, text_field)
-
+        if rule.content in self._timed_out_patterns:
+            return []
         if _regex_mod is not None:
             try:
                 pattern = _regex_mod.compile(rule.content)
                 matches = list(pattern.finditer(text, timeout=RULE_TIMEOUT_S))
             except TimeoutError:
+                self._timed_out_patterns.add(rule.content)
                 print(f"   ⚠ Rule '{rule.name}' timed out ({RULE_TIMEOUT_S}s) — skipping")
                 return []
             except _regex_mod.error:
