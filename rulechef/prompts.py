@@ -92,26 +92,45 @@ CODE_EXAMPLES = {
 
 SPACY_INTRO = """
 For SPACY format, provide a JSON array of token patterns (spaCy Matcher format).
+Each element of the array is a dict describing ONE token. The pattern matches a
+contiguous sequence of tokens. Patterns are validated strictly: any key not listed
+below makes the WHOLE rule invalid and it is discarded.
 
-Available token attributes:
-- TEXT, LOWER: Exact or lowercase text match
-- POS: Part-of-speech (NOUN, VERB, ADJ, PROPN, NUM, etc.)
-- ENT_TYPE: Entity type (PERSON, ORG, GPE, DATE, MONEY, etc.) - requires spaCy NER
-- DEP: Dependency label (nsubj, dobj, pobj, etc.)
-- LEMMA: Base form of the token
-- SHAPE: Word shape (dddd=4 digits, Xxxxx=capitalized)
-- LIKE_NUM, LIKE_EMAIL, LIKE_URL: Boolean patterns
-- IS_PUNCT, IS_DIGIT, IS_ALPHA: Character type checks
-- OP: Quantifiers ("?" optional, "+" one or more, "*" zero or more)
-- IN: Match any in list, e.g. {"LOWER": {"IN": ["yes", "yeah", "yep"]}}
+ALLOWED KEYS INSIDE A TOKEN DICT (this list is complete):
+- Text:       TEXT, ORTH, LOWER, NORM, LEMMA, SHAPE, PREFIX, SUFFIX, LENGTH
+- Linguistic: POS, TAG, MORPH, DEP, ENT_TYPE (only if spaCy NER is enabled)
+- Boolean flags (value true/false):
+              IS_ALPHA, IS_ASCII, IS_DIGIT, IS_LOWER, IS_UPPER, IS_TITLE, IS_PUNCT,
+              IS_SPACE, IS_STOP, IS_SENT_START, LIKE_NUM, LIKE_URL, LIKE_EMAIL
+- Quantifier: OP
 
-Dependency-based patterns do NOT require spaCy NER and work when use_spacy_ner=False.
+A key's value is either a plain value, or a dict with EXACTLY ONE of these operators:
+- {"IN": [..]}       value is one of the list
+- {"NOT_IN": [..]}   value is none of the list
+- {"REGEX": ".."}    value matches the regex (Python re, applied to ONE token)
+- {"==": n}, {"!=": n}, {">=": n}, {"<=": n}, {">": n}, {"<": n}  (numeric, e.g. LENGTH)
+
+OP values (this list is complete):
+  "?"  0 or 1        "*"  0 or more      "+"  1 or more     "!"  negation (exactly 0)
+  "{n}"  exactly n   "{n,m}"  n to m     "{n,}"  n or more  "{,m}"  0 to m
+
+DO NOT WRITE                                   WRITE INSTEAD
+{"OP": "*", "MIN": 1}                       -> {"OP": "+"}
+{"OP": "+", "MAX": 3}  / "MIN"/"MAX" at all -> {"OP": "{1,3}"}
+{"LOWER": {"NOT": {"IN": ["a", "b"]}}}      -> {"LOWER": {"NOT_IN": ["a", "b"]}}
+{"NOT": {...}}  (no NOT key exists)         -> {"OP": "!"} on that token, or NOT_IN
+{"START": true} / "END" / "^" / "$"         -> no anchors exist; use
+                                               {"IS_SENT_START": true} on the first token
+{"TEXT": "\\d+"}  (regex as plain value)    -> {"TEXT": {"REGEX": "^\\d+$"}}
+{"TEXT": "New York"}  (multi-word value)    -> [{"TEXT": "New"}, {"TEXT": "York"}]
+"content": {"pattern": [...]}               -> "content": [...]  (bare array)
 
 Dependency matcher patterns are also supported. Use a list of dicts with:
 - RIGHT_ID: Node id
-- RIGHT_ATTRS: Token attrs (POS, DEP, LEMMA, etc.)
-- LEFT_ID: Parent node id
-- REL_OP: Relation operator ("<", ">", "<<", ">>", ".")
+- RIGHT_ATTRS: Token attrs (same keys and operators as above, but no OP)
+- LEFT_ID: Parent node id (omit on the first/anchor node)
+- REL_OP: Relation operator ("<", ">", "<<", ">>", ".", ";", ".*", ";*")
+Dependency-based patterns do NOT require spaCy NER and work when use_spacy_ner=False.
 """
 
 SPACY_EXAMPLE_EXTRACTION = """
@@ -201,24 +220,35 @@ Example 2 - Match email addresses:
 SPACY_EXAMPLE_NER = """
 SPACY NER examples (include output_template with entity type):
 
-Example 1 - Person names with type:
+Example 1 - Title followed by 1-3 capitalized tokens:
 {
-  "name": "person_entities",
+  "name": "titled_name",
   "format": "spacy",
-  "content": "[{\\"ENT_TYPE\\": \\"PERSON\\"}]",
+  "content": "[{\\"LOWER\\": {\\"IN\\": [\\"mr\\", \\"mrs\\", \\"dr\\"]}}, {\\"TEXT\\": \\".\\", \\"OP\\": \\"?\\"}, {\\"IS_TITLE\\": true, \\"IS_STOP\\": false, \\"OP\\": \\"{1,3}\\"}]",
   "output_template": {"text": "$0", "start": "$start", "end": "$end", "type": "LABEL_A"},
   "output_key": "entities",
-  "description": "Extract person names as LABEL_A entities"
+  "description": "Matches titled names as LABEL_A entities"
 }
 
-Example 2 - Organizations with type:
+Example 2 - Company line with acronym and legal form:
+{
+  "name": "company_line_acronym_legal_form",
+  "format": "spacy",
+  "content": "[{\\"IS_SENT_START\\": true, \\"LOWER\\": \\"company\\"}, {\\"ORTH\\": \\":\\"}, {\\"SHAPE\\": {\\"IN\\": [\\"XXX\\", \\"XXXX\\"]}, \\"LENGTH\\": {\\"<=\\": 4}}, {\\"LOWER\\": {\\"IN\\": [\\"inc.\\", \\"ltd.\\"]}}]",
+  "output_template": {"text": "$0", "start": "$start", "end": "$end", "type": "LABEL_B"},
+  "output_key": "entities",
+  "description": "Matches 'Company:' at the start of a sentence, followed by a 3-4 letter uppercase acronym and a legal form as LABEL_B"
+}"""
+
+SPACY_EXAMPLE_NER_WITH_ENT_TYPE = """
+Example 3 - Using spaCy NER (only because spaCy NER is enabled):
 {
   "name": "org_entities",
   "format": "spacy",
-  "content": "[{\\"ENT_TYPE\\": \\"ORG\\"}]",
-  "output_template": {"text": "$0", "start": "$start", "end": "$end", "type": "LABEL_B"},
+  "content": "[{\\"ENT_TYPE\\": \\"ORG\\", \\"OP\\": \\"+\\"}]",
+  "output_template": {"text": "$0", "start": "$start", "end": "$end", "type": "LABEL_C"},
   "output_key": "entities",
-  "description": "Extract organizations as LABEL_B entities"
+  "description": "Extract organizations as LABEL_C entities"
 }
 """
 
@@ -280,8 +310,9 @@ SPACY_TECHNIQUE_GUIDE = """SPACY TECHNIQUES:
 - Use POS tags (PROPN, NOUN, VERB) for linguistic patterns.
 - Use DEP labels (nsubj, dobj, pobj) for syntactic relationships.
 - Use SHAPE for structural patterns (e.g. "dddd" for years, "Xxxxx" for capitalized).
-- Use IN for matching any of several values.
-- Use OP for quantifiers ("?" optional, "+" one or more).
+- Use IN for matching any of several values, NOT_IN to exclude values (there is no NOT key).
+- Use OP for quantifiers ("?", "*", "+", "!", "{n}", "{n,m}", "{n,}", "{,m}"). Never MIN/MAX.
+- There is no START/END anchor; use IS_SENT_START on the first token instead.
 - Dependency matcher is powerful for verb-argument patterns.
 - Do NOT use ENT_TYPE unless spaCy NER is explicitly enabled.
 """
@@ -598,6 +629,9 @@ RULES CAN BE:"""
         if RuleFormat.SPACY in self.allowed_formats:
             lines.append(
                 "IMPORTANT: spaCy rules must be valid JSON arrays of token dicts (spaCy Matcher patterns). Do NOT include Python/spacy code; only JSON."
+            )
+            lines.append(
+                "IMPORTANT: Before answering, check every key and OP value in every spaCy token dict against the ALLOWED KEYS and OP lists; any other key (e.g. MIN, MAX, NOT, START) invalidates the rule."
             )
             if not self.use_spacy_ner:
                 lines.append(
@@ -1110,6 +1144,8 @@ Each rule needs:
             parts.append(SPACY_INTRO)
             example = SPACY_EXAMPLES.get(task_type, SPACY_EXAMPLE_OTHER)
             parts.append(example)
+            if task_type == TaskType.NER and self.use_spacy_ner:
+                parts.append(SPACY_EXAMPLE_NER_WITH_ENT_TYPE)
 
         return "\n".join(parts)
 

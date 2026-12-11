@@ -1827,11 +1827,27 @@ Instructions:
                 if not self.use_spacy_ner and self._pattern_uses_ent_type(pattern_data):
                     print("      spaCy NER is disabled; ENT_TYPE/ENT_ID patterns are not allowed")
                     return False
+                self._check_spacy_patterns(rule.name, pattern_data)
                 rule.content = json.dumps(pattern_data)
             return True
         except Exception as e:
             print(f"      Validation error: {e}")
             return False
+
+    def _check_spacy_patterns(self, name: str, pattern_data: list) -> None:
+        from spacy.matcher import DependencyMatcher, Matcher
+
+        if getattr(self, "_spacy_vocab", None) is None:
+            import spacy
+
+            self._spacy_vocab = spacy.blank("en").vocab
+
+        patterns = [pattern_data] if isinstance(pattern_data[0], dict) else pattern_data
+        if self.executor._is_dependency_pattern(pattern_data):
+            matcher = DependencyMatcher(self._spacy_vocab, validate=True)
+        else:
+            matcher = Matcher(self._spacy_vocab, validate=True)
+        matcher.add(name or "rule", patterns)
 
     @staticmethod
     def _generate_id(
