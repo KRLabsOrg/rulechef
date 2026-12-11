@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 from rulechef import RuleChef
 from rulechef.core import Rule, RuleFormat, Span, Task, TaskType
-from rulechef.executor import RuleExecutor, substitute_template
+from rulechef.executor import MAX_RULE_TIMEOUTS, RuleExecutor, substitute_template
 
 # =========================================================================
 # substitute_template
@@ -667,3 +667,22 @@ class TestRuleTimeouts:
         )
         result = self.executor.execute_rule(rule, {"text": "year 1999 etc"})
         assert len(result) == 1 and result[0].text == "1999"
+
+    def test_timed_out_regex_disabled_after_max_timeouts(self, monkeypatch):
+        monkeypatch.setattr("rulechef.executor.RULE_TIMEOUT_S", 0.1)
+        rule = Rule(
+            id="timeout",
+            name="timeout",
+            description="",
+            format=RuleFormat.REGEX,
+            content=r"\bDie\s+((?:[A-Z]|[a-z]|\w)+)\.",
+        )
+        import time
+
+        doc = {"text": "Die " + "Bundesrepublik" * 5 + "!"}
+        for _ in range(MAX_RULE_TIMEOUTS):
+            assert self.executor.execute_rule(rule, doc) == []  # actually runs, times out
+        t0 = time.time()
+        assert self.executor.execute_rule(rule, doc) == []  # disabled: not run
+        assert time.time() - t0 < 0.05
+        assert self.executor._timeout_counts[rule.content] == MAX_RULE_TIMEOUTS

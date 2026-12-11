@@ -17,14 +17,25 @@ except ImportError:
 # can contain infinite loops or exponentially-backtracking patterns; without a
 # bound, one bad rule freezes the whole evaluation loop.
 RULE_TIMEOUT_S = 3.0
+# A regex rule is disabled for the rest of the run after this many timeouts.
+MAX_RULE_TIMEOUTS = 3
 # Whitespace & punctuation trimmed from span edges when trim_span_edges=True.
 # "." is left out on purpose because it might belong to entities such as "YYZ Inc."
 SPAN_TRIM_CHARS = " \t\n\r\f\v" + ",;:!?\"'()[]{}<>" + "„“”‚‘’»«"
 # An edge bracket/quote should be kept if its partner is inside the span.
 _SPAN_PAIRS: tuple[tuple[str, str],] = (
-    ("(", ")"), ("[", "]"), ("{", "}"), ("<", ">"),
-    ("“", "”"), ("„", "“"), ("‚", "‘"), ("‘", "’"), ("«", "»"), ("»", "«"),
-    ('"', '"'), ("'", "'"),
+    ("(", ")"),
+    ("[", "]"),
+    ("{", "}"),
+    ("<", ">"),
+    ("“", "”"),
+    ("„", "“"),
+    ("‚", "‘"),
+    ("‘", "’"),
+    ("«", "»"),
+    ("»", "«"),
+    ('"', '"'),
+    ("'", "'"),
 )
 
 
@@ -273,6 +284,7 @@ class RuleExecutor:
         self.cross_type_overlaps = cross_type_overlaps
         self.spacy_model = spacy_model
         self.trim_span_edges = trim_span_edges
+        self._timeout_counts = {}
 
     @classmethod
     def check_overlap_strategy(cls, strategy: str | None) -> None:
@@ -448,13 +460,22 @@ class RuleExecutor:
         matching runs in C and cannot be interrupted by signals).
         """
         text = self._select_text(input_data, text_field)
-
+        if self._timeout_counts.get(rule.content, 0) >= MAX_RULE_TIMEOUTS:
+            return []
         if _regex_mod is not None:
             try:
                 pattern = _regex_mod.compile(rule.content)
                 matches = list(pattern.finditer(text, timeout=RULE_TIMEOUT_S))
             except TimeoutError:
-                print(f"   ⚠ Rule '{rule.name}' timed out ({RULE_TIMEOUT_S}s) — skipping")
+                n = self._timeout_counts.get(rule.content, 0) + 1
+                self._timeout_counts[rule.content] = n
+                if n >= MAX_RULE_TIMEOUTS:
+                    print(
+                        f"   ⚠ Rule '{rule.name}' timed out ({RULE_TIMEOUT_S}s) on {n} documents — "
+                        "disabled for the rest of this run"
+                    )
+                else:
+                    print(f"   ⚠ Rule '{rule.name}' timed out ({RULE_TIMEOUT_S}s) — skipping")
                 return []
             except _regex_mod.error:
                 # Pattern valid for re but not regex module — fall back
