@@ -250,6 +250,20 @@ class TestExecuteRegexRule:
         results = self.executor._execute_regex_rule(rule, {"text": "ab 12"})
         assert [r.text for r in results] == ["12"]
 
+    def test_empty_capture_group_skipped(self):
+        rule = Rule(
+            id="r6",
+            name="officials_judges",
+            description="Judge name after 'durch die Richterin'; name group is optional",
+            format=RuleFormat.REGEX,
+            content=r"(?:durch\s+die\s+Richterin\s+)((?:Mag\.\s+)?[A-Z][a-zäöüß]+(?:\s+[A-Z][a-zäöüß]+)*)?",
+            output_template={"text": "$1", "start": "$start", "end": "$end"},
+        )
+
+        text = "durch die Richterin Mag. Anna Huber und durch die Richterin R. entschieden"
+        results = self.executor._execute_regex_rule(rule, {"text": text})
+        assert [r["text"] for r in results] == ["Mag. Anna Huber"]
+
 
 # =========================================================================
 # RuleExecutor._execute_code_rule
