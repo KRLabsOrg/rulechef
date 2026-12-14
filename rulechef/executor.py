@@ -22,9 +22,18 @@ RULE_TIMEOUT_S = 3.0
 SPAN_TRIM_CHARS = " \t\n\r\f\v" + ",;:!?\"'()[]{}<>" + "„“”‚‘’»«"
 # An edge bracket/quote should be kept if its partner is inside the span.
 _SPAN_PAIRS: tuple[tuple[str, str],] = (
-    ("(", ")"), ("[", "]"), ("{", "}"), ("<", ">"),
-    ("“", "”"), ("„", "“"), ("‚", "‘"), ("‘", "’"), ("«", "»"), ("»", "«"),
-    ('"', '"'), ("'", "'"),
+    ("(", ")"),
+    ("[", "]"),
+    ("{", "}"),
+    ("<", ">"),
+    ("“", "”"),
+    ("„", "“"),
+    ("‚", "‘"),
+    ("‘", "’"),
+    ("«", "»"),
+    ("»", "«"),
+    ('"', '"'),
+    ("'", "'"),
 )
 
 
@@ -482,6 +491,9 @@ class RuleExecutor:
                     end,
                     groups,
                 )
+                # Skip matches whose captured text is empty (optional group didn't return anything)
+                if "text" in templated and not str(templated["text"]).strip():
+                    continue
                 results.append(templated)
             else:
                 results.append(
