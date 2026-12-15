@@ -373,11 +373,13 @@ class PromptBuilder:
         use_spacy_ner: bool = False,
         use_grex: bool = True,
         concise_reasoning: bool = False,
+        regex_guide: str | None = None,
     ):
         self.allowed_formats = allowed_formats
         self.use_spacy_ner = use_spacy_ner
         self.use_grex = use_grex
         self.concise_reasoning = concise_reasoning
+        self.regex_guide = regex_guide
 
     # ========================================
     # Main Prompt Builders
@@ -607,7 +609,7 @@ RULES CAN BE:"""
         # Technique guides are format-specific; only include those that are allowed.
         if RuleFormat.REGEX in self.allowed_formats:
             lines.append("")
-            lines.append(REGEX_TECHNIQUE_GUIDE)
+            lines.append(self.regex_guide or REGEX_TECHNIQUE_GUIDE)
         if RuleFormat.SPACY in self.allowed_formats:
             lines.append("")
             lines.append(SPACY_TECHNIQUE_GUIDE)
