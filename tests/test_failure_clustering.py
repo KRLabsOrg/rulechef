@@ -2,6 +2,8 @@
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from rulechef.core import RuleFormat, TaskType
 from rulechef.learner import RuleLearner
 
@@ -143,6 +145,32 @@ class TestCatchAllDetection:
             output_key="label",
         )
         assert not learner._validate_rule(rule)
+
+    @pytest.mark.parametrize(("rule_content", "valid"), [
+        (r'[{"POS": "PROPN", "OP": "*", "MIN": 1}]', False),
+        (r'[{"LOWER": {"NOT": {"IN": ["Dummy"]}}}]', False),
+        (r'[{"START": true}] ', False),
+        (r'[{"IS_SENT_START": true, "POS": "ADV"}]', True),
+        (r'[{"POS": "NUM", "OP": "+"}, {"POS": "NUM", "OP": "*"}, {"POS": "NUM", "OP": "?"}, {"POS": "NUM", "OP": "{3,4}"}]', True),
+        (r'[{"LOWER": {"NOT_IN": ["Dummy"]}}]', True),
+    ])
+    def test_catch_invalid_spacy_rules_by_validate(self, rule_content: str, valid: bool):
+        from rulechef.core import Rule
+
+        learner = _learner()
+        rule = Rule(
+            id="x",
+            name="fallback",
+            description="",
+            format=RuleFormat.SPACY,
+            content=rule_content,
+            output_template={"label": "safe"},
+            output_key="label",
+        )
+        if not valid:
+            assert not learner._validate_rule(rule)
+        else:
+            assert learner._validate_rule(rule)
 
 
 class TestTruncatedJSONRecovery:
