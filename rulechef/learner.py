@@ -58,6 +58,7 @@ class RuleLearner:
         target_labels: list[str] | None = None,
         concise_reasoning: bool = False,
         frequency_penalty: float | None = None,
+        regex_guide: str | None = None,
     ):
         """Initialize the rule learner.
 
@@ -90,6 +91,7 @@ class RuleLearner:
             concise_reasoning: If True, ask the LLM to keep "analysis"/"strategy" to 1-2 sentences
                 (shorter responses, fewer truncations).
             frequency_penalty:  Frequency penalty sent with every learner LLM call, to discourage repetition. None omits it (default).
+            regex_guide: Custom regex technique guide that replaces the built-in REGEX_TECHNIQUE_GUIDE in all prompts. None (default) keeps the built-in guide.
         """
         self.llm = llm
         self.allowed_formats = allowed_formats or [RuleFormat.REGEX, RuleFormat.CODE]
@@ -100,6 +102,7 @@ class RuleLearner:
         self.use_spacy_ner = use_spacy_ner
         self.use_grex = use_grex
         self.concise_reasoning = concise_reasoning
+        self.regex_guide = regex_guide
         self.max_rules = max_rules
         self.max_samples = max_samples
         self.max_rules_per_class = max_rules_per_class
@@ -122,6 +125,7 @@ class RuleLearner:
             use_spacy_ner=use_spacy_ner,
             use_grex=use_grex,
             concise_reasoning=self.concise_reasoning,
+            regex_guide=self.regex_guide,
         )
         self.interleave_failures = interleave_failures
 

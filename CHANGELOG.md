@@ -9,6 +9,7 @@
 - Added opt-in `trim_span_edges` on `RuleChef`/`RuleExecutor`: strips whitespace and punctuation from span edges of all rule formats. It keeps brackets and quotes whose partner is inside the span.
 - Added opt-in `frequency_penalty` on `RuleChef`: it is sent with all LLM calls, to reduce runaway. The default `None` does not send it.
 - A non numeric rule `priority` returned by LLM (e.g. `high`) now falls back to `5` instead of failing.
+- Added optional `regex_guide` on  `RuleChef`: replaces the buit-in regex technique guide in synthesis, refinement and patch prompts. The default keeps the built-in guide.
 
 ## 0.1.1
 

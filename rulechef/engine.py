@@ -83,6 +83,7 @@ class RuleChef:
         concise_reasoning: bool = False,
         trim_span_edges: bool = False,
         frequency_penalty: float | None = None,
+        regex_guide: str | None = None,
     ):
         """Initialize a RuleChef instance.
 
@@ -157,6 +158,7 @@ class RuleChef:
             concise_reasoning: If True, ask the LLM to keep "analysis"/"strategy" to 1-2 sentences
                 (shorter responses, fewer truncations).
             frequency_penalty: Frequency penalty sent with every LLM call, to discourage repetition. None omits it (default).
+            regex_guide: Custom regex technique guide that replaces the built-in REGEX_TECHNIQUE_GUIDE in all prompts. None (default) keeps the built-in guide.
         """
         if synth not in ("llm", "search", "hybrid"):
             raise ValueError(f"synth must be 'llm', 'search' or 'hybrid', got {synth!r}")
@@ -173,6 +175,7 @@ class RuleChef:
         self.spacy_model = spacy_model
         self.use_grex = use_grex
         self.concise_reasoning = concise_reasoning
+        self.regex_guide = regex_guide
         self.storage_path = Path(storage_path)
         self.sampling_strategy = sampling_strategy
         self.synthesis_strategy = synthesis_strategy
@@ -318,6 +321,7 @@ class RuleChef:
             scope_to_rule_labels=self.scope_to_rule_labels,
             target_labels=self.target_labels,
             frequency_penalty=self.frequency_penalty,
+            regex_guide=self.regex_guide,
         )
 
         # Load existing dataset if on disk
