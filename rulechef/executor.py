@@ -503,6 +503,9 @@ class RuleExecutor:
                     end,
                     groups,
                 )
+                # Skip matches whose captured text is empty (optional group didn't return anything)
+                if "text" in templated and not str(templated["text"]).strip():
+                    continue
                 results.append(templated)
             else:
                 results.append(
